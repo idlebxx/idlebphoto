@@ -158,6 +158,7 @@ EOF
 }
 
 # 2. GPS Locator
+# 2. GPS Locator
 gps_locator() {
     echo -e "\n${BLUE}[INPUT] Enter path to image for GPS extraction:${RESET}"
     read -e -p ">> " filepath
@@ -176,27 +177,98 @@ gps_locator() {
 
     if [ -z "$lat" ] || [ -z "$lon" ]; then
         echo -e "${RED}[X] ❌ No GPS data found in this file.${RESET}"
-    else
-        # Handle Reference (N/S/E/W)
-        lat_ref=$(exiftool -GPSLatitudeRef -s3 "$filepath")
-        lon_ref=$(exiftool -GPSLongitudeRef -s3 "$filepath")
-        
-        # Adjust for S and W
-        if [[ "$lat_ref" == "South" ]]; then lat="-$lat"; fi
-        if [[ "$lon_ref" == "West" ]]; then lon="-$lon"; fi
-        
-        # Clean formatting
-        lat=$(echo $lat | sed 's/ //g')
-        lon=$(echo $lon | sed 's/ //g')
-
-        map_link="https://www.google.com/maps?q=${lat},${lon}"
-        
-        echo -e "\n${GREEN}[✔] ✅ GPS Coordinates Found!${RESET}"
-        echo -e "    📍 Latitude  : ${CYAN}$lat${RESET}"
-        echo -e "    📍 Longitude : ${CYAN}$lon${RESET}"
-        echo -e "\n${CYAN}[>] 🗺️  Google Maps Link: ${BOLD}$map_link${RESET}"
-        echo -e "\n${YELLOW}[>] 📡 Share with @idlebx2 for more analysis!${RESET}"
+        read -p "Press Enter to continue..."
+        return
     fi
+    
+    # Handle Reference (N/S/E/W)
+    lat_ref=$(exiftool -GPSLatitudeRef -s3 "$filepath")
+    lon_ref=$(exiftool -GPSLongitudeRef -s3 "$filepath")
+    
+    # Adjust for S and W
+    if [[ "$lat_ref" == "South" ]]; then lat="-$lat"; fi
+    if [[ "$lon_ref" == "West" ]]; then lon="-$lon"; fi
+    
+    # Clean formatting
+    lat=$(echo $lat | sed 's/ //g')
+    lon=$(echo $lon | sed 's/ //g')
+
+    # Raw coordinates (Degrees, Minutes, Seconds)
+    lat_raw=$(exiftool -GPSLatitude -s3 "$filepath")
+    lon_raw=$(exiftool -GPSLongitude -s3 "$filepath")
+    lat_ref_raw=$(exiftool -GPSLatitudeRef -s3 "$filepath")
+    lon_ref_raw=$(exiftool -GPSLongitudeRef -s3 "$filepath")
+    
+    map_link="https://www.google.com/maps?q=${lat},${lon}"
+    what3words_link="https://what3words.com/${lat},${lon}"
+    open_street_link="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}"
+    
+    echo -e "\n${GREEN}[✔] ✅ GPS Coordinates Found!${RESET}"
+    echo ""
+    echo -e "${BOLD}┌─────────────────────────────────────────────────────────────┐${RESET}"
+    echo -e "${BOLD}│                    📍 LOCATION DETAILS                      │${RESET}"
+    echo -e "${BOLD}├─────────────────────────────────────────────────────────────┤${RESET}"
+    echo -e "│ ${WHITE}Raw Latitude:${RESET}  ${lat_raw} ${lat_ref_raw}${WHITE}                         ${RESET}│"
+    echo -e "│ ${WHITE}Raw Longitude:${RESET} ${lon_raw} ${lon_ref_raw}${WHITE}                        ${RESET}│"
+    echo -e "${BOLD}├─────────────────────────────────────────────────────────────┤${RESET}"
+    echo -e "│ ${WHITE}Decimal Latitude:${RESET}  ${CYAN}${lat}${RESET}                              │"
+    echo -e "│ ${WHITE}Decimal Longitude:${RESET} ${CYAN}${lon}${RESET}                              │"
+    echo -e "${BOLD}└─────────────────────────────────────────────────────────────┘${RESET}"
+    
+    echo -e "\n${BOLD}🌐 OPEN ON MAPS:${RESET}"
+    echo -e "  ${GREEN}[1]${RESET} Google Maps    : ${BLUE}${map_link}${RESET}"
+    echo -e "  ${GREEN}[2]${RESET} What3Words     : ${BLUE}${what3words_link}${RESET}"
+    echo -e "  ${GREEN}[3]${RESET} OpenStreetMap  : ${BLUE}${open_street_link}${RESET}"
+    echo -e "  ${GREEN}[0]${RESET} Back to Menu"
+    
+    echo ""
+    read -p "Choose an option (1-3 to open, 0 to return): " map_choice
+    
+    case $map_choice in
+        1) 
+            echo -e "${GREEN}[+] Opening Google Maps...${RESET}"
+            if command -v termux-open &> /dev/null; then
+                termux-open "$map_link"
+            elif command -v xdg-open &> /dev/null; then
+                xdg-open "$map_link"
+            elif command -v open &> /dev/null; then
+                open "$map_link"
+            else
+                echo -e "${YELLOW}📋 Copy this link to your browser:${RESET}"
+                echo -e "${BLUE}$map_link${RESET}"
+            fi
+            ;;
+        2)
+            echo -e "${GREEN}[+] Opening What3Words...${RESET}"
+            if command -v termux-open &> /dev/null; then
+                termux-open "$what3words_link"
+            elif command -v xdg-open &> /dev/null; then
+                xdg-open "$what3words_link"
+            elif command -v open &> /dev/null; then
+                open "$what3words_link"
+            else
+                echo -e "${YELLOW}📋 Copy this link to your browser:${RESET}"
+                echo -e "${BLUE}$what3words_link${RESET}"
+            fi
+            ;;
+        3)
+            echo -e "${GREEN}[+] Opening OpenStreetMap...${RESET}"
+            if command -v termux-open &> /dev/null; then
+                termux-open "$open_street_link"
+            elif command -v xdg-open &> /dev/null; then
+                xdg-open "$open_street_link"
+            elif command -v open &> /dev/null; then
+                open "$open_street_link"
+            else
+                echo -e "${YELLOW}📋 Copy this link to your browser:${RESET}"
+                echo -e "${BLUE}$open_street_link${RESET}"
+            fi
+            ;;
+        *)
+            echo -e "${YELLOW}[!] Returning to menu...${RESET}"
+            ;;
+    esac
+    
     read -p "Press Enter to continue..."
 }
 
